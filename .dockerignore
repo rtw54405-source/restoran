@@ -1,0 +1,81 @@
+# File yang tidak perlu masuk Docker image (menkecilkan build context & image size)
+
+# Git & CI
+.git
+.github
+.gitignore
+.gitattributes
+.editorconfig
+
+# Node modules (di-build di stage frontend, tidak perlu dari sumber)
+node_modules
+npm-debug.log
+.yarn
+
+# Build artifacts lokal (akan di-build di Docker)
+public/build
+public/hot
+public/storage
+
+# Testing & development
+tests
+phpunit.xml
+phpstan.neon
+.pint.json
+.eslintignore
+.eslintrc.cjs
+.prettierrc
+vitest.config.js
+.playwright-mcp
+.scratch
+shots
+
+# Storage lokal (file user upload) — akan di-mount dari volume Fly.io
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/logs/*
+storage/app/*
+!storage/app/.gitkeep
+!storage/framework/cache/data/.gitkeep
+!storage/framework/sessions/.gitkeep
+!storage/framework/views/.gitkeep
+!storage/logs/.gitkeep
+
+# Env & secrets
+.env
+.env.local
+.env.*.local
+.env.testing
+.env.backup
+
+# Database lokal
+database/database.sqlite
+database/*.sqlite
+
+# Documentation & non-runtime
+docs
+brand
+AGENTS.md
+CHANGELOG.md
+CODE_OF_CONDUCT.md
+CONTRIBUTING.md
+GLOSSARY.md
+SECURITY.md
+LICENSE
+
+# IDE / OS files
+.idea
+.vscode
+.DS_Store
+Thumbs.db
+
+# WhatsApp service (Node) — JANGAN di-include kalau sudah pakai Fonnte
+# Hapus komentar baris di bawah jika sudah fully migrated ke Fonnte
+# whatsapp-service
+
+# Scratch / temp
+*.log
+*.tmp
+*.bak
+.tmp

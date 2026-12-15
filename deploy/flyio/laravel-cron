@@ -1,0 +1,6 @@
+# Cron schedule untuk Laravel Scheduler
+# Jalankan schedule:run setiap menit (Laravel convention)
+# Output ke /dev/null agar tidak menumpuk log cron
+# User www-data agar permission storage konsisten
+
+* * * * * www-data cd /var/www/html && php artisan schedule:run >> /var/log/laravel-scheduler.log 2>&1

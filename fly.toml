@@ -1,0 +1,131 @@
+# fly.toml — konfigurasi deployment aplikasi POS Laravel ke Fly.io
+# Doc: https://fly.io/docs/reference/configuration/
+#
+# App name: restoran (sesuai nama repo target GitHub)
+# Region: Singapore (sin) — terdekat untuk Indonesia
+# Process groups:
+#   web       (nginx + php-fpm)  — 1 instance, serve HTTP
+#   queue     (queue worker)     — 1 instance, proses Job queue
+#   scheduler (cron daemon)      — 1 instance, jalankan Laravel Scheduler
+#
+# Persistent volume: ter-mount di /var/www/html/storage untuk file upload user
+#
+# Database: Fly Postgres (direkomendasikan) — attach sebagai DATABASE_URL
+# Alternatif: Neon (PostgreSQL serverless) — set DB_CONNECTION=pgsql, DB_HOST=...
+
+app = "restoran"
+primary_region = "sin"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  APP_ENV = "production"
+  APP_DEBUG = "false"
+  APP_TIMEZONE = "Asia/Jakarta"
+  APP_LOCALE = "id"
+  APP_FALLBACK_LOCALE = "id"
+  APP_FAKER_LOCALE = "id_ID"
+  LOG_CHANNEL = "stderr"
+  LOG_LEVEL = "info"
+  LOG_STACK = "single"
+  BROADCAST_CONNECTION = "log"
+  CACHE_STORE = "database"
+  SESSION_DRIVER = "database"
+  SESSION_LIFETIME = "120"
+  SESSION_ENCRYPT = "false"
+  SESSION_SECURE_COOKIE = "true"
+  QUEUE_CONNECTION = "database"
+  FILESYSTEM_DISK = "local"
+  # DB defaults — override via `fly secrets set DB_CONNECTION=...`
+  DB_CONNECTION = "mysql"
+
+# Process groups: tiap group jalan di VM terpisah
+# VM minimal: shared-cpu-1x + 256MB (web butuh lebih), 512MB (queue)
+[processes]
+  web = "web"
+  queue = "queue"
+  scheduler = "scheduler"
+
+# Web service: HTTP listener
+[[services]]
+  internal_port = 8080
+  processes = ["web"]
+  protocol = "tcp"
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [services.concurrency]
+    type = "requests"
+    hard_limit = 100
+    soft_limit = 80
+
+  [[services.ports]]
+    port = 80
+    handlers = ["http"]
+    force_https = true
+
+  [[services.ports]]
+    port = 443
+    handlers = ["tls", "http"]
+
+  [[services.tcp_checks]]
+    interval = "15s"
+    timeout = "3s"
+    grace_period = "30s"
+
+  [[services.http_checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "60s"
+    method = "get"
+    path = "/up"
+    protocol = "http"
+    tls_skip_verify = true
+
+# VM sizing per process group
+# Web: 512MB RAM (cukup untuk PHP-FPM + Nginx)
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
+  processes = ["web"]
+
+# Queue worker: 256MB RAM (cukup untuk php artisan queue:work)
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
+  processes = ["queue"]
+
+# Scheduler: 256MB RAM (cron daemon, sangat ringan)
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
+  processes = ["scheduler"]
+
+# Persistent volume untuk storage file upload user
+# 1GB cukup untuk awal; bisa di-scale up via `fly volumes extend`
+[[mounts]]
+  source = "restoran_storage"
+  destination = "/var/www/html/storage"
+  processes = ["web"]
+  # NOTE: volume hanya bisa di-mount ke 1 process group.
+  # Queue worker & scheduler tidak butuh akses write ke storage utama.
+  # Jika queue job butuh write file, gunakan disk lokal (ephemeral) atau
+  # pindahkan ke S3/R2 untuk multi-process access.
+
+# Deploy settings
+[deploy]
+  strategy = "rolling"
+  release_command = "migrate"
+  # release_command menjalankan `docker-entrypoint migrate` di VM baru
+  # sebelum di-promote. Artinya migration jalan sebelum traffic switch.
+
+# Healthcheck saat deploy
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["web"]
